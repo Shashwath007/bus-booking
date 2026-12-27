@@ -1,0 +1,158 @@
+package com.shashwath.busbooking.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.AdditionalAnswers.returnsFirstArg;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import com.shashwath.busbooking.dto.CreateTripRequest;
+import com.shashwath.busbooking.dto.TripResponse;
+import com.shashwath.busbooking.entity.Bus;
+import com.shashwath.busbooking.entity.Route;
+import com.shashwath.busbooking.entity.Trip;
+import com.shashwath.busbooking.entity.TripSeat;
+import com.shashwath.busbooking.exception.ConflictException;
+import com.shashwath.busbooking.exception.InvalidFieldException;
+import com.shashwath.busbooking.repository.BusRepository;
+import com.shashwath.busbooking.repository.RouteRepository;
+import com.shashwath.busbooking.repository.TripRepository;
+import com.shashwath.busbooking.repository.TripSeatRepository;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Optional;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
+
+@ExtendWith(MockitoExtension.class)
+class TripServiceTest {
+
+    private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
+    private static final LocalDateTime NOW = LocalDateTime.of(2030, 1, 1, 10, 0);
+    private static final LocalDateTime DEPARTURE = LocalDateTime.of(2030, 1, 15, 21, 0);
+    private static final LocalDateTime ARRIVAL = LocalDateTime.of(2030, 1, 16, 5, 30);
+
+    @Mock
+    private TripRepository tripRepository;
+
+    @Mock
+    private TripSeatRepository tripSeatRepository;
+
+    @Mock
+    private BusRepository busRepository;
+
+    @Mock
+    private RouteRepository routeRepository;
+
+    @Captor
+    private ArgumentCaptor<List<TripSeat>> savedSeats;
+
+    private TripService tripService;
+
+    @BeforeEach
+    void createServiceWithFixedClock() {
+        Clock clock = Clock.fixed(NOW.atZone(INDIA).toInstant(), INDIA);
+        tripService = new TripService(tripRepository, tripSeatRepository, busRepository, routeRepository, clock);
+    }
+
+    @Test
+    void createSavesTheTripWithAllItsSeats() {
+        busAndRouteExist();
+        when(tripRepository.saveAndFlush(any(Trip.class))).thenAnswer(returnsFirstArg());
+
+        TripResponse response = tripService.create(request(DEPARTURE, ARRIVAL));
+
+        verify(tripRepository).saveAndFlush(any(Trip.class));
+        verify(tripSeatRepository).saveAll(savedSeats.capture());
+        assertThat(savedSeats.getValue()).hasSize(40);
+        assertThat(response.bus().registrationNumber()).isEqualTo("KA19AB1234");
+        assertThat(response.route().origin()).isEqualTo("Mangalore");
+        assertThat(response.departureTime()).isEqualTo(DEPARTURE);
+        assertThat(response.arrivalTime()).isEqualTo(ARRIVAL);
+        assertThat(response.fare()).isEqualTo(new BigDecimal("850.00"));
+    }
+
+    @Test
+    void arrivalAtTheDepartureTimeIsRejectedBeforeAnyQuery() {
+        assertInvalidField(() -> tripService.create(request(DEPARTURE, DEPARTURE)),
+                "arrivalTime", "must be after the departure time");
+        verifyNoInteractions(tripRepository, tripSeatRepository, busRepository, routeRepository);
+    }
+
+    @Test
+    void departureAtTheCurrentTimeIsRejected() {
+        assertInvalidField(() -> tripService.create(request(NOW, ARRIVAL)),
+                "departureTime", "must be in the future");
+    }
+
+    @Test
+    void unknownBusIsRejected() {
+        when(busRepository.findById(1L)).thenReturn(Optional.empty());
+
+        assertInvalidField(() -> tripService.create(request(DEPARTURE, ARRIVAL)),
+                "busId", "must be the id of an existing bus");
+    }
+
+    @Test
+    void unknownRouteIsRejected() {
+        when(busRepository.findById(1L)).thenReturn(Optional.of(new Bus("KA19AB1234", "Coastal Express", 10)));
+        when(routeRepository.findById(2L)).thenReturn(Optional.empty());
+
+        assertInvalidField(() -> tripService.create(request(DEPARTURE, ARRIVAL)),
+                "routeId", "must be the id of an existing route");
+    }
+
+    @Test
+    void overlappingTripIsRejectedWithoutSaving() {
+        busAndRouteExist();
+        when(tripRepository.existsByBusIdAndDepartureTimeBeforeAndArrivalTimeAfter(any(), any(), any()))
+                .thenReturn(true);
+
+        assertThatThrownBy(() -> tripService.create(request(DEPARTURE, ARRIVAL)))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage("This bus already has a trip at that time");
+        verify(tripRepository).existsByBusIdAndDepartureTimeBeforeAndArrivalTimeAfter(null, ARRIVAL, DEPARTURE);
+        verify(tripRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(tripSeatRepository);
+    }
+
+    @Test
+    void conflictIsReportedWhenTheDatabaseRejectsTheTrip() {
+        busAndRouteExist();
+        when(tripRepository.saveAndFlush(any(Trip.class))).thenThrow(new DataIntegrityViolationException("duplicate"));
+
+        assertThatThrownBy(() -> tripService.create(request(DEPARTURE, ARRIVAL)))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage("This bus already has a trip at that time");
+        verifyNoInteractions(tripSeatRepository);
+    }
+
+    private void busAndRouteExist() {
+        when(busRepository.findById(1L)).thenReturn(Optional.of(new Bus("KA19AB1234", "Coastal Express", 10)));
+        when(routeRepository.findById(2L)).thenReturn(Optional.of(new Route("Mangalore", "Bengaluru")));
+    }
+
+    private static CreateTripRequest request(LocalDateTime departure, LocalDateTime arrival) {
+        return new CreateTripRequest(1L, 2L, departure, arrival, new BigDecimal("850"));
+    }
+
+    private static void assertInvalidField(ThrowingCallable call, String field, String message) {
+        assertThatThrownBy(call)
+                .isInstanceOfSatisfying(InvalidFieldException.class,
+                        ex -> assertThat(ex.getField()).isEqualTo(field))
+                .hasMessage(message);
+    }
+}
