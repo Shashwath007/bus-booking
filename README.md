@@ -1,6 +1,6 @@
 # Bus Booking
 
-A bus seat booking application built with Java 21 and Spring Boot 3.5. It is at an early stage: this version only contains the build setup.
+A bus seat booking application built with Java 21 and Spring Boot 3.5. It is at an early stage: the application starts and answers a health check.
 
 ## Requirements
 
@@ -19,6 +19,22 @@ macOS and Linux:
 ```bash
 ./mvnw clean verify
 ```
+
+## Run
+
+Windows:
+
+```powershell
+java -jar target\bus-booking-0.0.1-SNAPSHOT.jar
+```
+
+macOS and Linux:
+
+```bash
+java -jar target/bus-booking-0.0.1-SNAPSHOT.jar
+```
+
+The API listens on http://localhost:8080. `GET /api/health` shows whether it is running.
 
 ## Development
 
