@@ -2,6 +2,8 @@ package com.shashwath.busbooking.service;
 
 import com.shashwath.busbooking.dto.CreateTripRequest;
 import com.shashwath.busbooking.dto.TripResponse;
+import com.shashwath.busbooking.dto.TripSearchRequest;
+import com.shashwath.busbooking.dto.TripSearchResponse;
 import com.shashwath.busbooking.entity.Bus;
 import com.shashwath.busbooking.entity.Route;
 import com.shashwath.busbooking.entity.Trip;
@@ -14,6 +16,7 @@ import com.shashwath.busbooking.repository.TripRepository;
 import com.shashwath.busbooking.repository.TripSeatRepository;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,6 +63,16 @@ public class TripService {
                 bus, route, request.departureTime(), request.arrivalTime(), request.fare().setScale(2)));
         tripSeatRepository.saveAll(TripSeat.forTrip(trip));
         return TripResponse.from(trip);
+    }
+
+    @Transactional(readOnly = true)
+    public List<TripSearchResponse> search(TripSearchRequest request) {
+        LocalDateTime dayStart = request.date().atStartOfDay();
+        LocalDateTime dayEnd = request.date().plusDays(1).atStartOfDay();
+        return tripRepository.search(request.from(), request.to(), dayStart, dayEnd, LocalDateTime.now(clock))
+                .stream()
+                .map(TripSearchResponse::from)
+                .toList();
     }
 
     private Trip save(Trip trip) {

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.AdditionalAnswers.returnsFirstArg;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -11,6 +12,8 @@ import static org.mockito.Mockito.when;
 
 import com.shashwath.busbooking.dto.CreateTripRequest;
 import com.shashwath.busbooking.dto.TripResponse;
+import com.shashwath.busbooking.dto.TripSearchRequest;
+import com.shashwath.busbooking.dto.TripSearchResponse;
 import com.shashwath.busbooking.entity.Bus;
 import com.shashwath.busbooking.entity.Route;
 import com.shashwath.busbooking.entity.Trip;
@@ -21,8 +24,10 @@ import com.shashwath.busbooking.repository.BusRepository;
 import com.shashwath.busbooking.repository.RouteRepository;
 import com.shashwath.busbooking.repository.TripRepository;
 import com.shashwath.busbooking.repository.TripSeatRepository;
+import com.shashwath.busbooking.repository.TripWithFreeSeats;
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
@@ -138,6 +143,26 @@ class TripServiceTest {
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("This bus already has a trip at that time");
         verifyNoInteractions(tripSeatRepository);
+    }
+
+    @Test
+    void searchPassesTheDayAndTheCurrentTimeToTheRepository() {
+        Trip trip = new Trip(new Bus("KA19AB1234", "Coastal Express", 10), new Route("Mangalore", "New Delhi"),
+                DEPARTURE, ARRIVAL, new BigDecimal("850.00"));
+        TripWithFreeSeats result = mock(TripWithFreeSeats.class);
+        when(result.getTrip()).thenReturn(trip);
+        when(result.getFreeSeats()).thenReturn(38L);
+        when(tripRepository.search("Mangalore", "New Delhi",
+                LocalDateTime.of(2030, 1, 15, 0, 0), LocalDateTime.of(2030, 1, 16, 0, 0), NOW))
+                .thenReturn(List.of(result));
+
+        List<TripSearchResponse> found = tripService.search(
+                new TripSearchRequest(" Mangalore ", "New   Delhi", LocalDate.of(2030, 1, 15)));
+
+        assertThat(found).hasSize(1);
+        assertThat(found.get(0).bus().registrationNumber()).isEqualTo("KA19AB1234");
+        assertThat(found.get(0).departureTime()).isEqualTo(DEPARTURE);
+        assertThat(found.get(0).availableSeats()).isEqualTo(38);
     }
 
     private void busAndRouteExist() {

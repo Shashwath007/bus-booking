@@ -2,9 +2,14 @@ package com.shashwath.busbooking.controller;
 
 import com.shashwath.busbooking.dto.CreateTripRequest;
 import com.shashwath.busbooking.dto.TripResponse;
+import com.shashwath.busbooking.dto.TripSearchRequest;
+import com.shashwath.busbooking.dto.TripSearchResponse;
 import com.shashwath.busbooking.service.TripService;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -25,5 +30,10 @@ public class TripController {
     @ResponseStatus(HttpStatus.CREATED)
     public TripResponse create(@Valid @RequestBody CreateTripRequest request) {
         return tripService.create(request);
+    }
+
+    @GetMapping
+    public List<TripSearchResponse> search(@Valid @ModelAttribute TripSearchRequest request) {
+        return tripService.search(request);
     }
 }

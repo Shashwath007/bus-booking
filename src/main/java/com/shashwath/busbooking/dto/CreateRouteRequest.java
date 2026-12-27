@@ -13,11 +13,7 @@ public record CreateRouteRequest(
         String destination) {
 
     public CreateRouteRequest {
-        origin = cleanSpaces(origin);
-        destination = cleanSpaces(destination);
-    }
-
-    private static String cleanSpaces(String city) {
-        return city == null ? null : city.strip().replaceAll("\\s+", " ");
+        origin = CityNames.clean(origin);
+        destination = CityNames.clean(destination);
     }
 }

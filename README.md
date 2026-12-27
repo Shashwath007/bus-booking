@@ -1,6 +1,6 @@
 # Bus Booking
 
-A bus seat booking application built with Java 21 and Spring Boot 3.5. It is at an early stage: buses, routes and trips can be created through the API, and every new trip gets one row per seat.
+A bus seat booking application built with Java 21 and Spring Boot 3.5. It is at an early stage: buses, routes and trips can be created through the API, and trips can be searched by cities and date.
 
 ## Requirements
 
@@ -48,6 +48,7 @@ The data is kept in an in-memory H2 database and is lost when the application st
 | POST | `/api/routes` | Creates a route |
 | GET | `/api/routes` | Lists all routes |
 | POST | `/api/trips` | Creates a trip with all its seats |
+| GET | `/api/trips` | Searches trips by cities and date |
 
 Example body for creating a bus:
 
@@ -68,7 +69,7 @@ Example body for creating a route:
 }
 ```
 
-Example body for creating a trip. All times are local Indian times without a time zone:
+Example body for creating a trip. All times are local Indian times without a time zone, and values with a time zone, such as a `Z` at the end, are rejected:
 
 ```json
 {
@@ -78,6 +79,12 @@ Example body for creating a trip. All times are local Indian times without a tim
   "arrivalTime": "2030-01-16T05:30",
   "fare": 850
 }
+```
+
+Example address for a trip search. It returns the trips that have not left yet, with their number of available seats:
+
+```
+http://localhost:8080/api/trips?from=Mangalore&to=Bengaluru&date=2030-01-15
 ```
 
 Every error has the same shape. `fieldErrors` is empty unless single fields are the problem:

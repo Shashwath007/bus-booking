@@ -11,6 +11,7 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.FieldError;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -96,12 +97,17 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     private static List<ApiError.FieldError> fieldErrorsOf(Exception ex) {
         if (ex instanceof MethodArgumentNotValidException invalid) {
             return invalid.getBindingResult().getFieldErrors().stream()
-                    .map(error -> new ApiError.FieldError(error.getField(), error.getDefaultMessage()))
+                    .map(error -> new ApiError.FieldError(error.getField(), messageOf(error)))
                     .sorted(Comparator.comparing(ApiError.FieldError::field)
                             .thenComparing(ApiError.FieldError::message))
                     .toList();
         }
         return List.of();
+    }
+
+    private static String messageOf(FieldError error) {
+        // Spring's own text for this case repeats the rejected value.
+        return error.isBindingFailure() ? "has the wrong format" : error.getDefaultMessage();
     }
 
     private static String reasonOf(HttpStatusCode status) {

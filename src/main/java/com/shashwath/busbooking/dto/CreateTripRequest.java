@@ -1,5 +1,7 @@
 package com.shashwath.busbooking.dto;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.OptBoolean;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -14,10 +16,13 @@ public record CreateTripRequest(
         @NotNull
         Long routeId,
 
+        // Strict, because otherwise a Z at the end is ignored and a UTC time is stored as an Indian time.
         @NotNull
+        @JsonFormat(lenient = OptBoolean.FALSE)
         LocalDateTime departureTime,
 
         @NotNull
+        @JsonFormat(lenient = OptBoolean.FALSE)
         LocalDateTime arrivalTime,
 
         @NotNull
