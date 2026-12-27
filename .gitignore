@@ -1,0 +1,23 @@
+# Build output and installed packages
+target/
+node_modules/
+dist/
+
+# Local settings can hold secrets; the example file is safe to share
+.env
+.env.*
+!.env.example
+
+# Local database files
+*.db
+*.mv.db
+*.trace.db
+
+# Logs
+*.log
+
+# Editor and tool settings
+.idea/
+*.iml
+.vscode/
+.claude/
