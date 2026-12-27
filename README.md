@@ -1,6 +1,6 @@
 # Bus Booking
 
-A bus seat booking application built with Java 21 and Spring Boot 3.5. It is at an early stage: buses, routes and trips can be created through the API, trips can be searched by cities and date, and a seat can be held for a few minutes.
+A bus seat booking application built with Java 21 and Spring Boot 3.5. It is at an early stage: buses, routes and trips can be created through the API, trips can be searched by cities and date, and a seat can be held for a few minutes by one person at a time.
 
 ## Requirements
 
@@ -155,6 +155,12 @@ Every error has the same shape. `fieldErrors` is empty unless single fields are 
   ]
 }
 ```
+
+## How double booking is prevented
+
+Every seat of a trip is one row in the database. Holding a seat locks that row with `select ... for update`, so a second request for the same seat waits until the first one has finished and then gets a 409. Other seats are not blocked. A request waits at most 3 seconds for the lock.
+
+`SeatHoldConcurrencyTest` shows the result without and with the lock.
 
 ## Development
 

@@ -79,7 +79,7 @@ class TripSeatRepositoryTest {
         entityManager.flush();
         entityManager.clear();
 
-        TripSeat found = tripSeatRepository.findByTripIdAndSeatNumber(trip.getId(), "1A").orElseThrow();
+        TripSeat found = tripSeatRepository.findByTripIdAndSeatNumberForUpdate(trip.getId(), "1A").orElseThrow();
 
         assertThat(found.getStatus()).isEqualTo(SeatStatus.HELD);
         assertThat(found.getHoldToken()).isEqualTo("3f2b8c1e-5d47-4a9b-8e60-1c7d9f2a4b35");

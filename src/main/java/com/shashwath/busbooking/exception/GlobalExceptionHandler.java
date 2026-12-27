@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import org.springframework.beans.TypeMismatchException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -27,6 +28,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final String SERVER_ERROR_MESSAGE = "Something went wrong on our side";
     private static final String INVALID_FIELDS_MESSAGE = "Some fields are not valid";
+    private static final String LOCKED_MESSAGE =
+            "Another request is changing this right now. Please try again.";
 
     @ExceptionHandler(NotFoundException.class)
     public ResponseEntity<Object> handleNotFound(NotFoundException ex, WebRequest request) {
@@ -42,6 +45,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ConflictException.class)
     public ResponseEntity<Object> handleConflict(ConflictException ex, WebRequest request) {
         return respond(ex, ex.getMessage(), List.of(), new HttpHeaders(), HttpStatus.CONFLICT, request);
+    }
+
+    // The exception's own message contains SQL, so it is not used.
+    @ExceptionHandler(PessimisticLockingFailureException.class)
+    public ResponseEntity<Object> handleLockFailure(PessimisticLockingFailureException ex, WebRequest request) {
+        return respond(ex, LOCKED_MESSAGE, List.of(), new HttpHeaders(), HttpStatus.CONFLICT, request);
     }
 
     // The details stay in the log, because they can reveal table names or personal data.

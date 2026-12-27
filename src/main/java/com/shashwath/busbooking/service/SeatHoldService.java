@@ -36,15 +36,17 @@ public class SeatHoldService {
 
     @Transactional
     public SeatHoldResponse hold(Long tripId, String seatNumber) {
-        Instant now = clock.instant();
         Trip trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new NotFoundException("There is no trip with this id"));
-        if (!trip.getDepartureTime().isAfter(LocalDateTime.ofInstant(now, clock.getZone()))) {
+        if (!trip.getDepartureTime().isAfter(LocalDateTime.now(clock))) {
             throw new ConflictException("This trip has already left");
         }
-        TripSeat seat = tripSeatRepository.findByTripIdAndSeatNumber(tripId, seatNumber.toUpperCase(Locale.ROOT))
+        TripSeat seat = tripSeatRepository
+                .findByTripIdAndSeatNumberForUpdate(tripId, seatNumber.toUpperCase(Locale.ROOT))
                 .orElseThrow(() -> new NotFoundException("There is no seat with this number on this trip"));
 
+        // Read only now, because another hold can expire while this request waits for the lock.
+        Instant now = clock.instant();
         switch (seat.statusAt(now)) {
             case HELD -> throw new ConflictException("Someone else is holding this seat right now");
             case BOOKED -> throw new ConflictException("This seat is already booked");

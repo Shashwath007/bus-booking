@@ -1,5 +1,7 @@
 package com.shashwath.busbooking.controller;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -13,6 +15,7 @@ import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
@@ -46,5 +49,18 @@ class SeatHoldControllerTest {
         mockMvc.perform(post("/api/trips/1/seats/1A/hold"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("Someone else is holding this seat right now"));
+    }
+
+    @Test
+    void lockTimeoutReturns409WithoutTheSql() throws Exception {
+        String sql = "select s.id from trip_seats s for update";
+        when(seatHoldService.hold(1L, "1A"))
+                .thenThrow(new CannotAcquireLockException("could not execute [" + sql + "]"));
+
+        mockMvc.perform(post("/api/trips/1/seats/1A/hold"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message")
+                        .value("Another request is changing this right now. Please try again."))
+                .andExpect(content().string(not(containsString(sql))));
     }
 }

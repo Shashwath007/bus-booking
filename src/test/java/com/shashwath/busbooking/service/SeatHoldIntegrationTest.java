@@ -75,7 +75,7 @@ class SeatHoldIntegrationTest {
     void holdIsStoredAndBlocksASecondHold() {
         SeatHoldResponse hold = seatHoldService.hold(tripId, "1A");
 
-        TripSeat stored = tripSeatRepository.findByTripIdAndSeatNumber(tripId, "1A").orElseThrow();
+        TripSeat stored = tripSeatRepository.findByTripIdOrderBySeatRowAscSeatNumberAsc(tripId).get(0);
         assertThat(stored.getStatus()).isEqualTo(SeatStatus.HELD);
         assertThat(stored.getHoldToken()).isEqualTo(hold.holdToken());
         assertThatThrownBy(() -> seatHoldService.hold(tripId, "1A")).isInstanceOf(ConflictException.class);

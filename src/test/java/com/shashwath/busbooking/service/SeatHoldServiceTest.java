@@ -118,7 +118,7 @@ class SeatHoldServiceTest {
     @Test
     void unknownSeatIsNotFound() {
         when(tripRepository.findById(1L)).thenReturn(Optional.of(tripLeavingAt(LOCAL_NOW.plusDays(1))));
-        when(tripSeatRepository.findByTripIdAndSeatNumber(1L, "99Z")).thenReturn(Optional.empty());
+        when(tripSeatRepository.findByTripIdAndSeatNumberForUpdate(1L, "99Z")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> seatHoldService.hold(1L, "99Z"))
                 .isInstanceOf(NotFoundException.class)
@@ -129,7 +129,7 @@ class SeatHoldServiceTest {
         Trip trip = tripLeavingAt(LOCAL_NOW.plusDays(1));
         TripSeat seat = TripSeat.forTrip(trip).get(0);
         when(tripRepository.findById(1L)).thenReturn(Optional.of(trip));
-        when(tripSeatRepository.findByTripIdAndSeatNumber(1L, "1A")).thenReturn(Optional.of(seat));
+        when(tripSeatRepository.findByTripIdAndSeatNumberForUpdate(1L, "1A")).thenReturn(Optional.of(seat));
         return seat;
     }
 

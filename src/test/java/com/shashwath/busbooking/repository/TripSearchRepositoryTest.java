@@ -117,9 +117,9 @@ class TripSearchRepositoryTest {
     void onlyARunningHoldMakesASeatUnavailable() {
         Trip trip = saveTrip(bus, route, DAY_START.plusHours(21));
         Instant now = toInstant(LONG_BEFORE);
-        tripSeatRepository.findByTripIdAndSeatNumber(trip.getId(), "1A").orElseThrow()
+        tripSeatRepository.findByTripIdAndSeatNumberForUpdate(trip.getId(), "1A").orElseThrow()
                 .hold("running", now.plusSeconds(1));
-        tripSeatRepository.findByTripIdAndSeatNumber(trip.getId(), "1B").orElseThrow()
+        tripSeatRepository.findByTripIdAndSeatNumberForUpdate(trip.getId(), "1B").orElseThrow()
                 .hold("expired", now);
         entityManager.flush();
         entityManager.clear();

@@ -62,7 +62,8 @@ public class TripService {
         if (request.arrivalTime().isAfter(request.departureTime().plusDays(3))) {
             throw new InvalidFieldException("arrivalTime", "must be at most 3 days after the departure time");
         }
-        Bus bus = busRepository.findById(request.busId())
+        // Two requests for one bus take turns, so the second one sees the first trip in the overlap check.
+        Bus bus = busRepository.findByIdForUpdate(request.busId())
                 .orElseThrow(() -> new InvalidFieldException("busId", "must be the id of an existing bus"));
         Route route = routeRepository.findById(request.routeId())
                 .orElseThrow(() -> new InvalidFieldException("routeId", "must be the id of an existing route"));

@@ -112,7 +112,7 @@ class TripServiceTest {
 
     @Test
     void unknownBusIsRejected() {
-        when(busRepository.findById(1L)).thenReturn(Optional.empty());
+        when(busRepository.findByIdForUpdate(1L)).thenReturn(Optional.empty());
 
         assertInvalidField(() -> tripService.create(request(DEPARTURE, ARRIVAL)),
                 "busId", "must be the id of an existing bus");
@@ -120,7 +120,7 @@ class TripServiceTest {
 
     @Test
     void unknownRouteIsRejected() {
-        when(busRepository.findById(1L)).thenReturn(Optional.of(new Bus("KA19AB1234", "Coastal Express", 10)));
+        when(busRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(new Bus("KA19AB1234", "Coastal Express", 10)));
         when(routeRepository.findById(2L)).thenReturn(Optional.empty());
 
         assertInvalidField(() -> tripService.create(request(DEPARTURE, ARRIVAL)),
@@ -235,7 +235,7 @@ class TripServiceTest {
     }
 
     private void busAndRouteExist() {
-        when(busRepository.findById(1L)).thenReturn(Optional.of(new Bus("KA19AB1234", "Coastal Express", 10)));
+        when(busRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(new Bus("KA19AB1234", "Coastal Express", 10)));
         when(routeRepository.findById(2L)).thenReturn(Optional.of(new Route("Mangalore", "Bengaluru")));
     }
 
