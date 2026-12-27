@@ -18,6 +18,7 @@ import com.shashwath.busbooking.dto.TripSearchRequest;
 import com.shashwath.busbooking.dto.TripSearchResponse;
 import com.shashwath.busbooking.entity.Bus;
 import com.shashwath.busbooking.entity.Route;
+import com.shashwath.busbooking.entity.SeatStatus;
 import com.shashwath.busbooking.entity.Trip;
 import com.shashwath.busbooking.entity.TripSeat;
 import com.shashwath.busbooking.exception.ConflictException;
@@ -30,6 +31,7 @@ import com.shashwath.busbooking.repository.TripSeatRepository;
 import com.shashwath.busbooking.repository.TripWithFreeSeats;
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -158,7 +160,8 @@ class TripServiceTest {
         when(result.getTrip()).thenReturn(trip);
         when(result.getFreeSeats()).thenReturn(38L);
         when(tripRepository.search("Mangalore", "New Delhi",
-                LocalDateTime.of(2030, 1, 15, 0, 0), LocalDateTime.of(2030, 1, 16, 0, 0), NOW))
+                LocalDateTime.of(2030, 1, 15, 0, 0), LocalDateTime.of(2030, 1, 16, 0, 0), NOW,
+                NOW.atZone(INDIA).toInstant()))
                 .thenReturn(List.of(result));
 
         List<TripSearchResponse> found = tripService.search(
@@ -205,6 +208,21 @@ class TripServiceTest {
         assertThat(seatMap.trip().departureTime()).isEqualTo(DEPARTURE);
         assertThat(seatMap.seats()).extracting(SeatResponse::seatNumber)
                 .containsExactly("2D", "2C", "2B", "2A", "1D", "1C", "1B", "1A");
+    }
+
+    @Test
+    void seatMapShowsOnlyRunningHoldsAsHeld() {
+        Trip trip = new Trip(new Bus("KA19AB1234", "Coastal Express", 1), new Route("Mangalore", "Bengaluru"),
+                DEPARTURE, ARRIVAL, new BigDecimal("850.00"));
+        Instant now = NOW.atZone(INDIA).toInstant();
+        List<TripSeat> seats = TripSeat.forTrip(trip);
+        seats.get(0).hold("running", now.plusSeconds(1));
+        seats.get(1).hold("expired", now);
+        when(tripRepository.findWithBusAndRouteById(1L)).thenReturn(Optional.of(trip));
+        when(tripSeatRepository.findByTripIdOrderBySeatRowAscSeatNumberAsc(1L)).thenReturn(seats);
+
+        assertThat(tripService.seatMap(1L).seats()).extracting(SeatResponse::status)
+                .containsExactly(SeatStatus.HELD, SeatStatus.FREE, SeatStatus.FREE, SeatStatus.FREE);
     }
 
     @Test

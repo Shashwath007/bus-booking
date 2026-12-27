@@ -13,13 +13,21 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import org.hibernate.annotations.Check;
 
 // Every seat of a trip must be exactly one row, because bookings rely on that row.
 @Entity
-@Table(name = "trip_seats", uniqueConstraints = @UniqueConstraint(
-        name = "uk_trip_seats_trip_seat_number", columnNames = {"trip_id", "seat_number"}))
+@Table(name = "trip_seats", uniqueConstraints = {
+        @UniqueConstraint(name = "uk_trip_seats_trip_seat_number", columnNames = {"trip_id", "seat_number"}),
+        @UniqueConstraint(name = "uk_trip_seats_hold_token", columnNames = "hold_token")
+})
+// A hold without a token could not be used, and one without an expiry time would never end.
+@Check(name = "ck_trip_seats_hold", constraints = """
+        (status = 'HELD' and hold_token is not null and hold_expires_at is not null) \
+        or (status <> 'HELD' and hold_token is null and hold_expires_at is null)""")
 public class TripSeat {
 
     @Id
@@ -39,6 +47,12 @@ public class TripSeat {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private SeatStatus status;
+
+    @Column(name = "hold_token", length = 36)
+    private String holdToken;
+
+    @Column(name = "hold_expires_at")
+    private Instant holdExpiresAt;
 
     protected TripSeat() {
     }
@@ -61,6 +75,20 @@ public class TripSeat {
         return seats;
     }
 
+    public void hold(String token, Instant expiresAt) {
+        this.status = SeatStatus.HELD;
+        this.holdToken = token;
+        this.holdExpiresAt = expiresAt;
+    }
+
+    // An expired hold counts as free at once, so nobody has to wait for a clean-up.
+    public SeatStatus statusAt(Instant now) {
+        if (status == SeatStatus.HELD && !holdExpiresAt.isAfter(now)) {
+            return SeatStatus.FREE;
+        }
+        return status;
+    }
+
     public Long getId() {
         return id;
     }
@@ -79,5 +107,13 @@ public class TripSeat {
 
     public SeatStatus getStatus() {
         return status;
+    }
+
+    public String getHoldToken() {
+        return holdToken;
+    }
+
+    public Instant getHoldExpiresAt() {
+        return holdExpiresAt;
     }
 }

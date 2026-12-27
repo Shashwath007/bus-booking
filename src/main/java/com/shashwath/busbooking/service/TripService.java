@@ -18,6 +18,7 @@ import com.shashwath.busbooking.repository.RouteRepository;
 import com.shashwath.busbooking.repository.TripRepository;
 import com.shashwath.busbooking.repository.TripSeatRepository;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -78,7 +79,8 @@ public class TripService {
 
     @Transactional(readOnly = true)
     public List<TripSearchResponse> search(TripSearchRequest request) {
-        LocalDateTime now = LocalDateTime.now(clock);
+        Instant currentMoment = clock.instant();
+        LocalDateTime now = LocalDateTime.ofInstant(currentMoment, clock.getZone());
         LocalDate today = now.toLocalDate();
         // No trips are planned outside this range, and extreme dates would otherwise break the date calculation.
         if (request.date().isBefore(today) || request.date().isAfter(today.plusYears(1))) {
@@ -86,17 +88,18 @@ public class TripService {
         }
         LocalDateTime dayStart = request.date().atStartOfDay();
         LocalDateTime dayEnd = request.date().plusDays(1).atStartOfDay();
-        return tripRepository.search(request.from(), request.to(), dayStart, dayEnd, now).stream()
+        return tripRepository.search(request.from(), request.to(), dayStart, dayEnd, now, currentMoment).stream()
                 .map(TripSearchResponse::from)
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public SeatMapResponse seatMap(Long tripId) {
+        Instant now = clock.instant();
         Trip trip = tripRepository.findWithBusAndRouteById(tripId)
                 .orElseThrow(() -> new NotFoundException("There is no trip with this id"));
         List<SeatResponse> seats = tripSeatRepository.findByTripIdOrderBySeatRowAscSeatNumberAsc(tripId).stream()
-                .map(SeatResponse::from)
+                .map(seat -> SeatResponse.from(seat, now))
                 .toList();
         return new SeatMapResponse(TripResponse.from(trip), seats);
     }

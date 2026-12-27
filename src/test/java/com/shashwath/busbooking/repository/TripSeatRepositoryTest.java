@@ -5,9 +5,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shashwath.busbooking.entity.Bus;
 import com.shashwath.busbooking.entity.Route;
+import com.shashwath.busbooking.entity.SeatStatus;
 import com.shashwath.busbooking.entity.Trip;
 import com.shashwath.busbooking.entity.TripSeat;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 @DataJpaTest
 class TripSeatRepositoryTest {
@@ -25,6 +28,9 @@ class TripSeatRepositoryTest {
 
     @Autowired
     private TestEntityManager entityManager;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     private Route route;
 
@@ -61,6 +67,34 @@ class TripSeatRepositoryTest {
 
         assertThatThrownBy(() -> tripSeatRepository.saveAllAndFlush(TripSeat.forTrip(trip)))
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void holdCanBeReadBack() {
+        Trip trip = saveTrip("KA19AB1234", 2);
+        Instant expiresAt = Instant.parse("2030-01-01T10:05:00Z");
+        List<TripSeat> seats = TripSeat.forTrip(trip);
+        seats.get(0).hold("3f2b8c1e-5d47-4a9b-8e60-1c7d9f2a4b35", expiresAt);
+        tripSeatRepository.saveAll(seats);
+        entityManager.flush();
+        entityManager.clear();
+
+        TripSeat found = tripSeatRepository.findByTripIdAndSeatNumber(trip.getId(), "1A").orElseThrow();
+
+        assertThat(found.getStatus()).isEqualTo(SeatStatus.HELD);
+        assertThat(found.getHoldToken()).isEqualTo("3f2b8c1e-5d47-4a9b-8e60-1c7d9f2a4b35");
+        assertThat(found.getHoldExpiresAt()).isEqualTo(expiresAt);
+    }
+
+    @Test
+    void heldSeatWithoutATokenIsRejected() {
+        Trip trip = saveTrip("KA19AB1234", 2);
+        tripSeatRepository.saveAllAndFlush(TripSeat.forTrip(trip));
+
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                "update trip_seats set status = 'HELD' where trip_id = ? and seat_number = '1A'", trip.getId()))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("CK_TRIP_SEATS_HOLD");
     }
 
     private Trip saveTrip(String registrationNumber, int seatRows) {

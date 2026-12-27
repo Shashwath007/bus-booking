@@ -1,6 +1,7 @@
 package com.shashwath.busbooking.repository;
 
 import com.shashwath.busbooking.entity.Trip;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -22,7 +23,9 @@ public interface TripRepository extends JpaRepository<Trip, Long> {
             select t as trip,
                    (select count(s) from TripSeat s
                     where s.trip = t
-                      and s.status = com.shashwath.busbooking.entity.SeatStatus.FREE) as freeSeats
+                      and (s.status = com.shashwath.busbooking.entity.SeatStatus.FREE
+                           or (s.status = com.shashwath.busbooking.entity.SeatStatus.HELD
+                               and s.holdExpiresAt <= :currentMoment))) as freeSeats
             from Trip t
             join fetch t.bus
             join fetch t.route r
@@ -34,5 +37,6 @@ public interface TripRepository extends JpaRepository<Trip, Long> {
             order by t.departureTime, t.id
             """)
     List<TripWithFreeSeats> search(
-            String origin, String destination, LocalDateTime dayStart, LocalDateTime dayEnd, LocalDateTime now);
+            String origin, String destination, LocalDateTime dayStart, LocalDateTime dayEnd, LocalDateTime now,
+            Instant currentMoment);
 }

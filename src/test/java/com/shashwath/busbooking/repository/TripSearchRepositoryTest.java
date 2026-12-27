@@ -7,7 +7,9 @@ import com.shashwath.busbooking.entity.Route;
 import com.shashwath.busbooking.entity.Trip;
 import com.shashwath.busbooking.entity.TripSeat;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
@@ -27,6 +29,9 @@ class TripSearchRepositoryTest {
 
     @Autowired
     private TripRepository tripRepository;
+
+    @Autowired
+    private TripSeatRepository tripSeatRepository;
 
     @Autowired
     private TestEntityManager entityManager;
@@ -108,8 +113,28 @@ class TripSearchRepositoryTest {
         assertThat(statistics.getPrepareStatementCount()).isEqualTo(1);
     }
 
+    @Test
+    void onlyARunningHoldMakesASeatUnavailable() {
+        Trip trip = saveTrip(bus, route, DAY_START.plusHours(21));
+        Instant now = toInstant(LONG_BEFORE);
+        tripSeatRepository.findByTripIdAndSeatNumber(trip.getId(), "1A").orElseThrow()
+                .hold("running", now.plusSeconds(1));
+        tripSeatRepository.findByTripIdAndSeatNumber(trip.getId(), "1B").orElseThrow()
+                .hold("expired", now);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(search("Mangalore", "Bengaluru", LONG_BEFORE))
+                .extracting(TripWithFreeSeats::getFreeSeats)
+                .containsExactly(7L);
+    }
+
+    private static Instant toInstant(LocalDateTime time) {
+        return time.atZone(ZoneId.of("Asia/Kolkata")).toInstant();
+    }
+
     private List<TripWithFreeSeats> search(String origin, String destination, LocalDateTime now) {
-        return tripRepository.search(origin, destination, DAY_START, DAY_END, now);
+        return tripRepository.search(origin, destination, DAY_START, DAY_END, now, toInstant(now));
     }
 
     private Trip saveTrip(Bus tripBus, Route tripRoute, LocalDateTime departure) {

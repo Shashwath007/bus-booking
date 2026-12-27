@@ -1,6 +1,6 @@
 # Bus Booking
 
-A bus seat booking application built with Java 21 and Spring Boot 3.5. It is at an early stage: buses, routes and trips can be created through the API, trips can be searched by cities and date, and every trip has a seat map.
+A bus seat booking application built with Java 21 and Spring Boot 3.5. It is at an early stage: buses, routes and trips can be created through the API, trips can be searched by cities and date, and a seat can be held for a few minutes.
 
 ## Requirements
 
@@ -64,6 +64,7 @@ The demo data contains three buses, four routes between Mangalore, Bengaluru and
 | POST | `/api/trips` | Creates a trip with all its seats |
 | GET | `/api/trips` | Searches trips by cities and date |
 | GET | `/api/trips/{id}/seats` | Shows a trip with all its seats |
+| POST | `/api/trips/{id}/seats/{seatNumber}/hold` | Holds a seat for a few minutes |
 
 Example body for creating a bus:
 
@@ -123,6 +124,17 @@ Example of a seat map, with the trip shortened to its id and only two of the sea
       "status": "BOOKED"
     }
   ]
+}
+```
+
+Example response for holding a seat. The hold ends by itself after `app.hold-duration`, which is 5 minutes by default. The token identifies the hold, so only the client that holds the seat should know it:
+
+```json
+{
+  "tripId": 1,
+  "seatNumber": "1A",
+  "holdToken": "3f2b8c1e-5d47-4a9b-8e60-1c7d9f2a4b35",
+  "expiresAt": "2030-01-15T09:35:00Z"
 }
 ```
 
