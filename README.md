@@ -1,6 +1,6 @@
 # Bus Booking
 
-A bus seat booking application built with Java 21 and Spring Boot 3.5. It is at an early stage: buses, routes and trips can be created through the API, and trips can be searched by cities and date.
+A bus seat booking application built with Java 21 and Spring Boot 3.5. It is at an early stage: buses, routes and trips can be created through the API, trips can be searched by cities and date, and every trip has a seat map.
 
 ## Requirements
 
@@ -38,6 +38,20 @@ The API listens on http://localhost:8080. `GET /api/health` shows whether it is 
 
 The data is kept in an in-memory H2 database and is lost when the application stops.
 
+To start with demo data on Windows:
+
+```powershell
+java -jar target\bus-booking-0.0.1-SNAPSHOT.jar "--spring.profiles.active=demo"
+```
+
+On macOS and Linux:
+
+```bash
+java -jar target/bus-booking-0.0.1-SNAPSHOT.jar "--spring.profiles.active=demo"
+```
+
+The demo data contains three buses, four routes between Mangalore, Bengaluru and Mysuru, and six trips for each of the next seven days.
+
 ## API
 
 | Method | Path | Purpose |
@@ -49,6 +63,7 @@ The data is kept in an in-memory H2 database and is lost when the application st
 | GET | `/api/routes` | Lists all routes |
 | POST | `/api/trips` | Creates a trip with all its seats |
 | GET | `/api/trips` | Searches trips by cities and date |
+| GET | `/api/trips/{id}/seats` | Shows a trip with all its seats |
 
 Example body for creating a bus:
 
@@ -81,10 +96,34 @@ Example body for creating a trip. All times are local Indian times without a tim
 }
 ```
 
+The departure must be in the future and within one year, so replace the example dates.
+
 Example address for a trip search. It returns the trips that have not left yet, with their number of available seats:
 
 ```
 http://localhost:8080/api/trips?from=Mangalore&to=Bengaluru&date=2030-01-15
+```
+
+Example of a seat map, with the trip shortened to its id and only two of the seats:
+
+```json
+{
+  "trip": {
+    "id": 1
+  },
+  "seats": [
+    {
+      "seatNumber": "1A",
+      "row": 1,
+      "status": "FREE"
+    },
+    {
+      "seatNumber": "1B",
+      "row": 1,
+      "status": "BOOKED"
+    }
+  ]
+}
 ```
 
 Every error has the same shape. `fieldErrors` is empty unless single fields are the problem:

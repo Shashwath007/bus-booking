@@ -28,6 +28,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     private static final String SERVER_ERROR_MESSAGE = "Something went wrong on our side";
     private static final String INVALID_FIELDS_MESSAGE = "Some fields are not valid";
 
+    @ExceptionHandler(NotFoundException.class)
+    public ResponseEntity<Object> handleNotFound(NotFoundException ex, WebRequest request) {
+        return respond(ex, ex.getMessage(), List.of(), new HttpHeaders(), HttpStatus.NOT_FOUND, request);
+    }
+
     @ExceptionHandler(InvalidFieldException.class)
     public ResponseEntity<Object> handleInvalidField(InvalidFieldException ex, WebRequest request) {
         List<ApiError.FieldError> fieldErrors = List.of(new ApiError.FieldError(ex.getField(), ex.getMessage()));

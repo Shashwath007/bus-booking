@@ -3,10 +3,15 @@ package com.shashwath.busbooking.repository;
 import com.shashwath.busbooking.entity.Trip;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
 public interface TripRepository extends JpaRepository<Trip, Long> {
+
+    @EntityGraph(attributePaths = {"bus", "route"})
+    Optional<Trip> findWithBusAndRouteById(Long id);
 
     // Two trips overlap when each one starts before the other one ends. Back-to-back trips are allowed.
     boolean existsByBusIdAndDepartureTimeBeforeAndArrivalTimeAfter(

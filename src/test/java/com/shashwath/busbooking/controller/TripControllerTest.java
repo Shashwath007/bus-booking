@@ -16,9 +16,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.shashwath.busbooking.dto.BusResponse;
 import com.shashwath.busbooking.dto.CreateTripRequest;
 import com.shashwath.busbooking.dto.RouteResponse;
+import com.shashwath.busbooking.dto.SeatMapResponse;
+import com.shashwath.busbooking.dto.SeatResponse;
 import com.shashwath.busbooking.dto.TripResponse;
 import com.shashwath.busbooking.dto.TripSearchRequest;
 import com.shashwath.busbooking.dto.TripSearchResponse;
+import com.shashwath.busbooking.entity.SeatStatus;
+import com.shashwath.busbooking.exception.NotFoundException;
 import com.shashwath.busbooking.service.TripService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -159,5 +163,48 @@ class TripControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value(
                         "The request body is missing, is not valid JSON, or has a value of the wrong type"));
+    }
+
+    @Test
+    void seatMapReturnsTripAndSeats() throws Exception {
+        TripResponse trip = new TripResponse(
+                1L,
+                new BusResponse(1L, "KA19AB1234", "Coastal Express", 10, 40),
+                new RouteResponse(1L, "Mangalore", "Bengaluru"),
+                LocalDateTime.of(2030, 1, 15, 21, 0),
+                LocalDateTime.of(2030, 1, 16, 5, 30),
+                new BigDecimal("850.00"));
+        when(tripService.seatMap(1L)).thenReturn(new SeatMapResponse(trip, List.of(
+                new SeatResponse("1A", 1, SeatStatus.FREE),
+                new SeatResponse("1B", 1, SeatStatus.BOOKED))));
+
+        mockMvc.perform(get("/api/trips/1/seats"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("""
+                        {"trip":{"id":1,
+                                 "bus":{"id":1,"registrationNumber":"KA19AB1234","name":"Coastal Express",
+                                        "seatRows":10,"totalSeats":40},
+                                 "route":{"id":1,"origin":"Mangalore","destination":"Bengaluru"},
+                                 "departureTime":"2030-01-15T21:00:00",
+                                 "arrivalTime":"2030-01-16T05:30:00",
+                                 "fare":850.00},
+                         "seats":[{"seatNumber":"1A","row":1,"status":"FREE"},
+                                  {"seatNumber":"1B","row":1,"status":"BOOKED"}]}""", JsonCompareMode.STRICT));
+    }
+
+    @Test
+    void seatMapOfAnUnknownTripReturns404() throws Exception {
+        when(tripService.seatMap(999L)).thenThrow(new NotFoundException("There is no trip with this id"));
+
+        mockMvc.perform(get("/api/trips/999/seats"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("There is no trip with this id"));
+    }
+
+    @Test
+    void seatMapWithATextAsIdReturns400() throws Exception {
+        mockMvc.perform(get("/api/trips/abc/seats"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("A value in the request has the wrong type"));
     }
 }

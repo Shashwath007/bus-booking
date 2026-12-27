@@ -11,6 +11,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.shashwath.busbooking.dto.CreateTripRequest;
+import com.shashwath.busbooking.dto.SeatMapResponse;
+import com.shashwath.busbooking.dto.SeatResponse;
 import com.shashwath.busbooking.dto.TripResponse;
 import com.shashwath.busbooking.dto.TripSearchRequest;
 import com.shashwath.busbooking.dto.TripSearchResponse;
@@ -20,6 +22,7 @@ import com.shashwath.busbooking.entity.Trip;
 import com.shashwath.busbooking.entity.TripSeat;
 import com.shashwath.busbooking.exception.ConflictException;
 import com.shashwath.busbooking.exception.InvalidFieldException;
+import com.shashwath.busbooking.exception.NotFoundException;
 import com.shashwath.busbooking.repository.BusRepository;
 import com.shashwath.busbooking.repository.RouteRepository;
 import com.shashwath.busbooking.repository.TripRepository;
@@ -36,6 +39,8 @@ import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
@@ -163,6 +168,52 @@ class TripServiceTest {
         assertThat(found.get(0).bus().registrationNumber()).isEqualTo("KA19AB1234");
         assertThat(found.get(0).departureTime()).isEqualTo(DEPARTURE);
         assertThat(found.get(0).availableSeats()).isEqualTo(38);
+    }
+
+    @Test
+    void departureMoreThanOneYearAheadIsRejected() {
+        LocalDateTime departure = NOW.plusYears(1).plusMinutes(1);
+
+        assertInvalidField(() -> tripService.create(request(departure, departure.plusHours(8))),
+                "departureTime", "must be within the next year");
+    }
+
+    @Test
+    void arrivalMoreThanThreeDaysAfterDepartureIsRejected() {
+        assertInvalidField(() -> tripService.create(request(DEPARTURE, DEPARTURE.plusDays(3).plusMinutes(1))),
+                "arrivalTime", "must be at most 3 days after the departure time");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"2029-12-31", "2031-01-02", "+999999999-12-31", "-999999999-01-01"})
+    void searchOutsideThePlannedRangeReturnsNothingWithoutAQuery(LocalDate date) {
+        assertThat(tripService.search(new TripSearchRequest("Mangalore", "Bengaluru", date))).isEmpty();
+        verifyNoInteractions(tripRepository, tripSeatRepository, busRepository, routeRepository);
+    }
+
+    @Test
+    void seatMapReturnsTheTripAndKeepsTheSeatOrder() {
+        Trip trip = new Trip(new Bus("KA19AB1234", "Coastal Express", 2), new Route("Mangalore", "Bengaluru"),
+                DEPARTURE, ARRIVAL, new BigDecimal("850.00"));
+        when(tripRepository.findWithBusAndRouteById(1L)).thenReturn(Optional.of(trip));
+        when(tripSeatRepository.findByTripIdOrderBySeatRowAscSeatNumberAsc(1L))
+                .thenReturn(TripSeat.forTrip(trip).reversed());
+
+        SeatMapResponse seatMap = tripService.seatMap(1L);
+
+        assertThat(seatMap.trip().bus().registrationNumber()).isEqualTo("KA19AB1234");
+        assertThat(seatMap.trip().departureTime()).isEqualTo(DEPARTURE);
+        assertThat(seatMap.seats()).extracting(SeatResponse::seatNumber)
+                .containsExactly("2D", "2C", "2B", "2A", "1D", "1C", "1B", "1A");
+    }
+
+    @Test
+    void seatMapOfAnUnknownTripIsNotFound() {
+        when(tripRepository.findWithBusAndRouteById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> tripService.seatMap(999L))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("There is no trip with this id");
     }
 
     private void busAndRouteExist() {
