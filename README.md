@@ -1,6 +1,6 @@
 # Bus Booking
 
-A bus seat booking application built with Java 21 and Spring Boot 3.5. It is at an early stage: buses can be created and listed through the API, and the tables for routes, trips and seats are in place.
+A bus seat booking application built with Java 21 and Spring Boot 3.5. It is at an early stage: buses and routes can be created and listed through the API, and the tables for trips and seats are in place.
 
 ## Requirements
 
@@ -45,6 +45,8 @@ The data is kept in an in-memory H2 database and is lost when the application st
 | GET | `/api/health` | Shows whether the application is running |
 | POST | `/api/buses` | Creates a bus |
 | GET | `/api/buses` | Lists all buses |
+| POST | `/api/routes` | Creates a route |
+| GET | `/api/routes` | Lists all routes |
 
 Example body for creating a bus:
 
@@ -53,6 +55,15 @@ Example body for creating a bus:
   "registrationNumber": "KA19AB1234",
   "name": "Coastal Express",
   "seatRows": 10
+}
+```
+
+Example body for creating a route:
+
+```json
+{
+  "origin": "Mangalore",
+  "destination": "Bengaluru"
 }
 ```
 

@@ -25,6 +25,13 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final String SERVER_ERROR_MESSAGE = "Something went wrong on our side";
+    private static final String INVALID_FIELDS_MESSAGE = "Some fields are not valid";
+
+    @ExceptionHandler(InvalidFieldException.class)
+    public ResponseEntity<Object> handleInvalidField(InvalidFieldException ex, WebRequest request) {
+        List<ApiError.FieldError> fieldErrors = List.of(new ApiError.FieldError(ex.getField(), ex.getMessage()));
+        return respond(ex, INVALID_FIELDS_MESSAGE, fieldErrors, new HttpHeaders(), HttpStatus.BAD_REQUEST, request);
+    }
 
     @ExceptionHandler(ConflictException.class)
     public ResponseEntity<Object> handleConflict(ConflictException ex, WebRequest request) {
@@ -68,7 +75,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             return SERVER_ERROR_MESSAGE;
         }
         if (ex instanceof MethodArgumentNotValidException) {
-            return "Some fields are not valid";
+            return INVALID_FIELDS_MESSAGE;
         }
         if (ex instanceof HttpMessageNotReadableException) {
             return "The request body is missing, is not valid JSON, or has a value of the wrong type";
