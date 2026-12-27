@@ -1,6 +1,6 @@
 # Bus Booking
 
-A bus seat booking application built with Java 21 and Spring Boot 3.5. It is at an early stage: the application starts, creates its tables for buses and routes, and answers a health check.
+A bus seat booking application built with Java 21 and Spring Boot 3.5. It is at an early stage: the application starts, creates its tables for buses, routes, trips and seats, and answers a health check.
 
 ## Requirements
 
