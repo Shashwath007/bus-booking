@@ -1,10 +1,12 @@
 package com.shashwath.busbooking.controller;
 
 import com.shashwath.busbooking.dto.BookingResponse;
+import com.shashwath.busbooking.dto.CancelBookingRequest;
 import com.shashwath.busbooking.dto.CreateBookingRequest;
 import com.shashwath.busbooking.service.BookingService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -25,5 +27,10 @@ public class BookingController {
     @ResponseStatus(HttpStatus.CREATED)
     public BookingResponse confirm(@Valid @RequestBody CreateBookingRequest request) {
         return bookingService.confirm(request);
+    }
+
+    @PostMapping("/{reference}/cancel")
+    public BookingResponse cancel(@PathVariable String reference, @Valid @RequestBody CancelBookingRequest request) {
+        return bookingService.cancel(reference, request);
     }
 }

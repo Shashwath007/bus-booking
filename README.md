@@ -1,6 +1,6 @@
 # Bus Booking
 
-A bus seat booking application built with Java 21 and Spring Boot 3.5. It is at an early stage: buses, routes and trips can be created through the API, trips can be searched by cities and date, and a seat can be held for a few minutes and then booked.
+A bus seat booking application built with Java 21 and Spring Boot 3.5. It is at an early stage: buses, routes and trips can be created through the API, trips can be searched by cities and date, and a seat can be held for a few minutes, booked and cancelled again.
 
 ## Requirements
 
@@ -67,6 +67,7 @@ The demo data contains three buses, four routes between Mangalore, Bengaluru and
 | POST | `/api/trips/{id}/seats/{seatNumber}/hold` | Holds a seat for a few minutes |
 | DELETE | `/api/trips/{id}/seats/{seatNumber}/hold` | Gives a held seat back early |
 | POST | `/api/bookings` | Books a held seat |
+| POST | `/api/bookings/{reference}/cancel` | Cancels a booking and frees its seat |
 
 Example body for creating a bus:
 
@@ -165,7 +166,16 @@ Example response, with the trip shortened to its id. Sending the same request ag
   "passengerName": "Asha Rao",
   "email": "asha@example.com",
   "fare": 850.00,
-  "createdAt": "2030-01-15T09:32:00Z"
+  "createdAt": "2030-01-15T09:32:00Z",
+  "cancelledAt": null
+}
+```
+
+Example body for cancelling a booking. The reference and the email must both match. A booking can be cancelled until the trip leaves, and the seat is free again at once:
+
+```json
+{
+  "email": "asha@example.com"
 }
 ```
 
@@ -191,7 +201,7 @@ Every error has the same shape. `fieldErrors` is empty unless single fields are 
 
 Every seat of a trip is one row in the database. Holding a seat locks that row with `select ... for update`, so a second request for the same seat waits until the first one has finished and then gets a 409. Other seats are not blocked. A request waits at most 3 seconds for the lock.
 
-Confirming a booking locks the same row. The hold token stops working once the seat is booked, and each token can lead to only one booking. So a double click or a lost answer never books twice.
+Confirming a booking locks the same row. The hold token stops working once the seat is booked, and each token can lead to only one booking. So a double click or a lost answer never books twice. Cancelling locks the booking, so a repeated cancellation never frees a seat that someone else has booked since.
 
 `SeatHoldConcurrencyTest` shows the result without and with the lock.
 

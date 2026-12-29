@@ -13,7 +13,8 @@ public record BookingResponse(
         String passengerName,
         String email,
         BigDecimal fare,
-        Instant createdAt) {
+        Instant createdAt,
+        Instant cancelledAt) {
 
     public static BookingResponse from(Booking booking) {
         return new BookingResponse(
@@ -24,6 +25,7 @@ public record BookingResponse(
                 booking.getPassengerName(),
                 booking.getEmail(),
                 booking.getFare(),
-                booking.getCreatedAt());
+                booking.getCreatedAt(),
+                booking.getCancelledAt());
     }
 }

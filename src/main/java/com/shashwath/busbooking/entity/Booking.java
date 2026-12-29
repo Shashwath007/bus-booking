@@ -15,6 +15,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.math.BigDecimal;
 import java.time.Instant;
+import org.hibernate.annotations.Check;
 
 @Entity
 @Table(name = "bookings", uniqueConstraints = {
@@ -22,6 +23,9 @@ import java.time.Instant;
         // One hold can lead to only one booking, even if a confirmation is sent twice.
         @UniqueConstraint(name = "uk_bookings_hold_token", columnNames = "hold_token")
 })
+@Check(name = "ck_bookings_cancelled", constraints = """
+        (status = 'CANCELLED' and cancelled_at is not null) \
+        or (status <> 'CANCELLED' and cancelled_at is null)""")
 public class Booking {
 
     @Id
@@ -56,6 +60,9 @@ public class Booking {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    @Column(name = "cancelled_at")
+    private Instant cancelledAt;
+
     protected Booking() {
     }
 
@@ -69,6 +76,11 @@ public class Booking {
         this.fare = fare;
         this.status = BookingStatus.CONFIRMED;
         this.createdAt = createdAt;
+    }
+
+    public void cancel(Instant now) {
+        this.status = BookingStatus.CANCELLED;
+        this.cancelledAt = now;
     }
 
     public Long getId() {
@@ -105,5 +117,9 @@ public class Booking {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public Instant getCancelledAt() {
+        return cancelledAt;
     }
 }

@@ -1,20 +1,26 @@
 package com.shashwath.busbooking.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import com.shashwath.busbooking.dto.BookingResponse;
+import com.shashwath.busbooking.dto.CancelBookingRequest;
 import com.shashwath.busbooking.dto.CreateBookingRequest;
 import com.shashwath.busbooking.dto.CreateTripRequest;
+import com.shashwath.busbooking.entity.Booking;
 import com.shashwath.busbooking.entity.Bus;
 import com.shashwath.busbooking.entity.Route;
+import com.shashwath.busbooking.repository.BookingRepository;
 import com.shashwath.busbooking.repository.BusRepository;
 import com.shashwath.busbooking.repository.RouteRepository;
 import com.shashwath.busbooking.repository.TripRepository;
 import com.shashwath.busbooking.repository.TripSeatRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -23,12 +29,15 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.RepeatedTest;
+import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 
 // Not transactional, because other threads cannot see uncommitted data.
 @SpringBootTest
@@ -53,6 +62,9 @@ class BookingConcurrencyTest {
     private TripSeatRepository tripSeatRepository;
 
     @Autowired
+    private BookingRepository bookingRepository;
+
+    @Autowired
     private BusRepository busRepository;
 
     @Autowired
@@ -60,6 +72,9 @@ class BookingConcurrencyTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private TransactionTemplate transactionTemplate;
 
     @Autowired
     private Clock clock;
@@ -126,6 +141,26 @@ class BookingConcurrencyTest {
             softly.assertThat(references).as("returned references").hasSize(REQUESTS).containsOnly(references.get(0));
             softly.assertThat(storedReferences()).as("stored bookings").hasSize(1).contains(references.get(0));
         });
+    }
+
+    @Test
+    void waitingCancellationSeesTheFinishedOne() throws Exception {
+        String reference = bookingService.confirm(new CreateBookingRequest(
+                seatHoldService.hold(tripId, "1A").holdToken(), "Asha Rao", "asha@example.com")).reference();
+        Instant oneMinuteAgo = clock.instant().minusSeconds(60).truncatedTo(ChronoUnit.SECONDS);
+
+        Future<BookingResponse> cancellation = transactionTemplate.execute(status -> {
+            Booking booking = bookingRepository.findByReferenceForUpdate(reference).orElseThrow();
+            Future<BookingResponse> waiting = executor.submit(
+                    () -> bookingService.cancel(reference, new CancelBookingRequest("asha@example.com")));
+            assertThatThrownBy(() -> waiting.get(500, TimeUnit.MILLISECONDS))
+                    .as("the other cancellation is still waiting").isInstanceOf(TimeoutException.class);
+            booking.cancel(oneMinuteAgo);
+            booking.getTripSeat().release();
+            return waiting;
+        });
+
+        assertThat(cancellation.get(MAX_WAIT_SECONDS, TimeUnit.SECONDS).cancelledAt()).isEqualTo(oneMinuteAgo);
     }
 
     private List<String> storedReferences() {

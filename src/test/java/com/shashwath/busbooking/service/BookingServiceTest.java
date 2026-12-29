@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.shashwath.busbooking.dto.BookingResponse;
+import com.shashwath.busbooking.dto.CancelBookingRequest;
 import com.shashwath.busbooking.dto.CreateBookingRequest;
 import com.shashwath.busbooking.entity.Booking;
 import com.shashwath.busbooking.entity.BookingStatus;
@@ -18,6 +19,7 @@ import com.shashwath.busbooking.entity.SeatStatus;
 import com.shashwath.busbooking.entity.Trip;
 import com.shashwath.busbooking.entity.TripSeat;
 import com.shashwath.busbooking.exception.ConflictException;
+import com.shashwath.busbooking.exception.NotFoundException;
 import com.shashwath.busbooking.repository.BookingRepository;
 import com.shashwath.busbooking.repository.TripRepository;
 import com.shashwath.busbooking.repository.TripSeatRepository;
@@ -43,6 +45,7 @@ class BookingServiceTest {
     private static final Instant NOW = LOCAL_NOW.atZone(INDIA).toInstant();
     private static final CreateBookingRequest REQUEST =
             new CreateBookingRequest("token", "Asha Rao", "asha@example.com");
+    private static final CancelBookingRequest CANCELLATION = new CancelBookingRequest("asha@example.com");
 
     @Mock
     private BookingRepository bookingRepository;
@@ -133,6 +136,76 @@ class BookingServiceTest {
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("This trip has already left");
         verify(bookingRepository, never()).save(any());
+    }
+
+    @Test
+    void cancellationFreesTheSeat() {
+        Booking booking = bookingOfTripLeavingAt(LOCAL_NOW.plusDays(1));
+        when(bookingRepository.findByReferenceForUpdate("K7MPX2RD")).thenReturn(Optional.of(booking));
+        when(tripRepository.findWithBusAndRouteById(1L)).thenReturn(Optional.of(booking.getTripSeat().getTrip()));
+
+        BookingResponse response = bookingService.cancel("k7mpx2rd", CANCELLATION);
+
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.CANCELLED);
+        assertThat(booking.getCancelledAt()).isEqualTo(NOW);
+        assertThat(response).isEqualTo(BookingResponse.from(booking));
+        assertThat(booking.getTripSeat().getStatus()).isEqualTo(SeatStatus.FREE);
+    }
+
+    @Test
+    void cancellationWithADifferentEmailIsNotFound() {
+        Booking booking = bookingOfTripLeavingAt(LOCAL_NOW.plusDays(1));
+        when(bookingRepository.findByReferenceForUpdate("K7MPX2RD")).thenReturn(Optional.of(booking));
+
+        assertThatThrownBy(() -> bookingService.cancel("K7MPX2RD", new CancelBookingRequest("ravi@example.com")))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("There is no booking with this reference and email");
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
+        assertThat(booking.getCancelledAt()).isNull();
+        assertThat(booking.getTripSeat().getStatus()).isEqualTo(SeatStatus.BOOKED);
+    }
+
+    @Test
+    void cancellationOfAnUnknownReferenceIsNotFound() {
+        when(bookingRepository.findByReferenceForUpdate("ZZZZZZZZ")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> bookingService.cancel("ZZZZZZZZ", CANCELLATION))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("There is no booking with this reference and email");
+    }
+
+    @Test
+    void repeatedCancellationDoesNotTouchTheSeat() {
+        Booking booking = bookingOfTripLeavingAt(LOCAL_NOW.plusDays(1));
+        booking.cancel(NOW.minusSeconds(60));
+        booking.getTripSeat().hold("new token", NOW.plusSeconds(60));
+        when(bookingRepository.findByReferenceForUpdate("K7MPX2RD")).thenReturn(Optional.of(booking));
+
+        BookingResponse response = bookingService.cancel("K7MPX2RD", CANCELLATION);
+
+        assertThat(response.status()).isEqualTo(BookingStatus.CANCELLED);
+        assertThat(response.cancelledAt()).isEqualTo(NOW.minusSeconds(60));
+        assertThat(booking.getTripSeat().getStatus()).isEqualTo(SeatStatus.HELD);
+        assertThat(booking.getTripSeat().getHoldToken()).isEqualTo("new token");
+    }
+
+    @Test
+    void bookingOfATripThatHasLeftCannotBeCancelled() {
+        Booking booking = bookingOfTripLeavingAt(LOCAL_NOW);
+        when(bookingRepository.findByReferenceForUpdate("K7MPX2RD")).thenReturn(Optional.of(booking));
+        when(tripRepository.findWithBusAndRouteById(1L)).thenReturn(Optional.of(booking.getTripSeat().getTrip()));
+
+        assertThatThrownBy(() -> bookingService.cancel("K7MPX2RD", CANCELLATION))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage("This trip has already left, so the booking can no longer be cancelled");
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
+    }
+
+    private static Booking bookingOfTripLeavingAt(LocalDateTime departure) {
+        TripSeat seat = seatHeldUntil(NOW, departure);
+        seat.book();
+        return new Booking("K7MPX2RD", seat, "token", "Asha Rao", "asha@example.com",
+                new BigDecimal("850.00"), NOW.minusSeconds(120));
     }
 
     private static TripSeat seatHeldUntil(Instant expiresAt, LocalDateTime departure) {

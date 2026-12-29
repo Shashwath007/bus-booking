@@ -19,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 @DataJpaTest
 class BookingRepositoryTest {
@@ -33,6 +34,9 @@ class BookingRepositoryTest {
 
     @Autowired
     private TestEntityManager entityManager;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     private List<TripSeat> seats;
 
@@ -80,6 +84,30 @@ class BookingRepositoryTest {
         assertThatThrownBy(() -> bookingRepository.saveAndFlush(booking("K7MPX2RD", seats.get(1), "other token")))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("UK_BOOKINGS_REFERENCE");
+    }
+
+    @Test
+    void cancelledBookingCanBeReadBackByItsReference() {
+        Booking booking = booking("K7MPX2RD", seats.get(0), "token");
+        booking.cancel(CREATED_AT.plusSeconds(60));
+        bookingRepository.save(booking);
+        entityManager.flush();
+        entityManager.clear();
+
+        Booking found = bookingRepository.findByReferenceForUpdate("K7MPX2RD").orElseThrow();
+
+        assertThat(found.getStatus()).isEqualTo(BookingStatus.CANCELLED);
+        assertThat(found.getCancelledAt()).isEqualTo(CREATED_AT.plusSeconds(60));
+    }
+
+    @Test
+    void cancelledBookingWithoutATimeIsRejected() {
+        bookingRepository.saveAndFlush(booking("K7MPX2RD", seats.get(0), "token"));
+
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                "update bookings set status = 'CANCELLED' where reference = 'K7MPX2RD'"))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("CK_BOOKINGS_CANCELLED");
     }
 
     private static Booking booking(String reference, TripSeat seat, String holdToken) {

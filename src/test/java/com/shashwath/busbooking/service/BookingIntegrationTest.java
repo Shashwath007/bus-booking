@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shashwath.busbooking.dto.BookingResponse;
+import com.shashwath.busbooking.dto.CancelBookingRequest;
 import com.shashwath.busbooking.dto.CreateBookingRequest;
 import com.shashwath.busbooking.dto.CreateTripRequest;
 import com.shashwath.busbooking.entity.Bus;
@@ -104,6 +105,47 @@ class BookingIntegrationTest {
 
         assertThat(second.reference()).isEqualTo(first.reference());
         assertThat(storedReferences()).containsExactly(first.reference());
+    }
+
+    @Test
+    void cancelledSeatCanBeBookedBySomeoneElse() {
+        BookingResponse first = bookingService.confirm(requestForNewHold());
+
+        bookingService.cancel(first.reference(), new CancelBookingRequest("asha@example.com"));
+
+        assertThat(storedStatusOfSeat1A()).isEqualTo(SeatStatus.FREE);
+        BookingResponse second = bookSeatForRavi();
+        assertThat(storedBookings()).containsExactlyInAnyOrder(
+                first.reference() + " CANCELLED", second.reference() + " CONFIRMED");
+    }
+
+    @Test
+    void repeatedCancellationDoesNotAffectTheNextBooking() {
+        BookingResponse first = bookingService.confirm(requestForNewHold());
+        bookingService.cancel(first.reference(), new CancelBookingRequest("asha@example.com"));
+        BookingResponse second = bookSeatForRavi();
+
+        bookingService.cancel(first.reference(), new CancelBookingRequest("asha@example.com"));
+
+        assertThat(storedStatusOfSeat1A()).isEqualTo(SeatStatus.BOOKED);
+        assertThat(storedBookings()).containsExactlyInAnyOrder(
+                first.reference() + " CANCELLED", second.reference() + " CONFIRMED");
+    }
+
+    private BookingResponse bookSeatForRavi() {
+        String holdToken = seatHoldService.hold(tripId, "1A").holdToken();
+        return bookingService.confirm(new CreateBookingRequest(holdToken, "Ravi Kumar", "ravi@example.com"));
+    }
+
+    private SeatStatus storedStatusOfSeat1A() {
+        return tripSeatRepository.findByTripIdOrderBySeatRowAscSeatNumberAsc(tripId).get(0).getStatus();
+    }
+
+    private List<String> storedBookings() {
+        return jdbcTemplate.queryForList("""
+                select b.reference || ' ' || b.status from bookings b
+                join trip_seats s on s.id = b.trip_seat_id
+                where s.trip_id = ?""", String.class, tripId);
     }
 
     private CreateBookingRequest requestForNewHold() {

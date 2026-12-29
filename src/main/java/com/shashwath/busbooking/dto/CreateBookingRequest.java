@@ -3,7 +3,6 @@ package com.shashwath.busbooking.dto;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
-import java.util.Locale;
 
 public record CreateBookingRequest(
         @NotBlank
@@ -23,8 +22,6 @@ public record CreateBookingRequest(
         if (passengerName != null) {
             passengerName = passengerName.strip();
         }
-        if (email != null) {
-            email = email.strip().toLowerCase(Locale.ROOT);
-        }
+        email = Emails.clean(email);
     }
 }
