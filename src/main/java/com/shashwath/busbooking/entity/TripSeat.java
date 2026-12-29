@@ -81,6 +81,12 @@ public class TripSeat {
         this.holdExpiresAt = expiresAt;
     }
 
+    public void book() {
+        this.status = SeatStatus.BOOKED;
+        this.holdToken = null;
+        this.holdExpiresAt = null;
+    }
+
     // An expired hold counts as free at once, so nobody has to wait for a clean-up.
     public SeatStatus statusAt(Instant now) {
         if (status == SeatStatus.HELD && !holdExpiresAt.isAfter(now)) {

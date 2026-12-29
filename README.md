@@ -1,6 +1,6 @@
 # Bus Booking
 
-A bus seat booking application built with Java 21 and Spring Boot 3.5. It is at an early stage: buses, routes and trips can be created through the API, trips can be searched by cities and date, and a seat can be held for a few minutes by one person at a time.
+A bus seat booking application built with Java 21 and Spring Boot 3.5. It is at an early stage: buses, routes and trips can be created through the API, trips can be searched by cities and date, and a seat can be held for a few minutes and then booked.
 
 ## Requirements
 
@@ -65,6 +65,7 @@ The demo data contains three buses, four routes between Mangalore, Bengaluru and
 | GET | `/api/trips` | Searches trips by cities and date |
 | GET | `/api/trips/{id}/seats` | Shows a trip with all its seats |
 | POST | `/api/trips/{id}/seats/{seatNumber}/hold` | Holds a seat for a few minutes |
+| POST | `/api/bookings` | Books a held seat |
 
 Example body for creating a bus:
 
@@ -138,6 +139,33 @@ Example response for holding a seat. The hold ends by itself after `app.hold-dur
 }
 ```
 
+Example body for booking a held seat, with the token from the hold:
+
+```json
+{
+  "holdToken": "3f2b8c1e-5d47-4a9b-8e60-1c7d9f2a4b35",
+  "passengerName": "Asha Rao",
+  "email": "asha@example.com"
+}
+```
+
+Example response, with the trip shortened to its id. Sending the same request again returns the same booking:
+
+```json
+{
+  "reference": "K7MPX2RD",
+  "status": "CONFIRMED",
+  "seatNumber": "1A",
+  "trip": {
+    "id": 1
+  },
+  "passengerName": "Asha Rao",
+  "email": "asha@example.com",
+  "fare": 850.00,
+  "createdAt": "2030-01-15T09:32:00Z"
+}
+```
+
 Every error has the same shape. `fieldErrors` is empty unless single fields are the problem:
 
 ```json
@@ -159,6 +187,8 @@ Every error has the same shape. `fieldErrors` is empty unless single fields are 
 ## How double booking is prevented
 
 Every seat of a trip is one row in the database. Holding a seat locks that row with `select ... for update`, so a second request for the same seat waits until the first one has finished and then gets a 409. Other seats are not blocked. A request waits at most 3 seconds for the lock.
+
+Confirming a booking locks the same row. The hold token stops working once the seat is booked, and each token can lead to only one booking. So a double click or a lost answer never books twice.
 
 `SeatHoldConcurrencyTest` shows the result without and with the lock.
 

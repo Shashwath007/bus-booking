@@ -18,4 +18,8 @@ public interface TripSeatRepository extends JpaRepository<TripSeat, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from TripSeat s where s.trip.id = :tripId and s.seatNumber = :seatNumber")
     Optional<TripSeat> findByTripIdAndSeatNumberForUpdate(Long tripId, String seatNumber);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from TripSeat s where s.holdToken = :holdToken")
+    Optional<TripSeat> findByHoldTokenForUpdate(String holdToken);
 }

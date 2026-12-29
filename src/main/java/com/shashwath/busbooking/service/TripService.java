@@ -109,7 +109,7 @@ public class TripService {
         try {
             return tripRepository.saveAndFlush(trip);
         } catch (DataIntegrityViolationException ex) {
-            // Two requests at the same moment can both pass the check, and then the unique constraint decides.
+            // The lock on the bus already makes requests take turns, so the unique constraint is only a safety net.
             throw new ConflictException(OVERLAP_MESSAGE);
         }
     }
