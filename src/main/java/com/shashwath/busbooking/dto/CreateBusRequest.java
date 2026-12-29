@@ -1,5 +1,6 @@
 package com.shashwath.busbooking.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -13,15 +14,18 @@ public record CreateBusRequest(
         @NotBlank
         @Size(max = 20)
         @Pattern(regexp = "[A-Z0-9]*", message = "must contain only letters and digits")
+        @Schema(example = "KA19AB1234")
         String registrationNumber,
 
         @NotBlank
         @Size(max = 100)
+        @Schema(example = "Coastal Express")
         String name,
 
         @NotNull
         @Min(1)
         @Max(15)
+        @Schema(example = "10")
         Integer seatRows) {
 
     public CreateBusRequest {

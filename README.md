@@ -36,6 +36,8 @@ java -jar target/bus-booking-0.0.1-SNAPSHOT.jar
 
 The API listens on http://localhost:8080. `GET /api/health` shows whether it is running.
 
+The interactive API documentation is at http://localhost:8080/swagger-ui.html while the application runs. Websites that may call the API from a browser are listed in `app.cors.allowed-origins`.
+
 The data is kept in an in-memory H2 database and is lost when the application stops.
 
 To start with demo data on Windows:
