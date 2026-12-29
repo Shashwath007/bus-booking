@@ -9,6 +9,7 @@ import jakarta.persistence.ForeignKey;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
@@ -20,10 +21,13 @@ import org.hibernate.annotations.Check;
 
 // Every seat of a trip must be exactly one row, because bookings rely on that row.
 @Entity
-@Table(name = "trip_seats", uniqueConstraints = {
-        @UniqueConstraint(name = "uk_trip_seats_trip_seat_number", columnNames = {"trip_id", "seat_number"}),
-        @UniqueConstraint(name = "uk_trip_seats_hold_token", columnNames = "hold_token")
-})
+@Table(name = "trip_seats",
+        uniqueConstraints = {
+                @UniqueConstraint(name = "uk_trip_seats_trip_seat_number", columnNames = {"trip_id", "seat_number"}),
+                @UniqueConstraint(name = "uk_trip_seats_hold_token", columnNames = "hold_token")
+        },
+        // The clean-up finds expired holds with it. Without an index, some databases would lock every seat they read.
+        indexes = @Index(name = "ix_trip_seats_hold_expires_at", columnList = "hold_expires_at"))
 // A hold without a token could not be used, and one without an expiry time would never end.
 @Check(name = "ck_trip_seats_hold", constraints = """
         (status = 'HELD' and hold_token is not null and hold_expires_at is not null) \
@@ -83,6 +87,12 @@ public class TripSeat {
 
     public void book() {
         this.status = SeatStatus.BOOKED;
+        this.holdToken = null;
+        this.holdExpiresAt = null;
+    }
+
+    public void release() {
+        this.status = SeatStatus.FREE;
         this.holdToken = null;
         this.holdExpiresAt = null;
     }

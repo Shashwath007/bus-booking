@@ -125,6 +125,39 @@ class SeatHoldServiceTest {
                 .hasMessage("There is no seat with this number on this trip");
     }
 
+    @Test
+    void releaseWithTheRightTokenFreesTheSeat() {
+        TripSeat seat = TripSeat.forTrip(tripLeavingAt(LOCAL_NOW.plusDays(1))).get(0);
+        seat.hold("token", NOW.plusSeconds(1));
+        when(tripSeatRepository.findByTripIdAndSeatNumberForUpdate(1L, "1A")).thenReturn(Optional.of(seat));
+
+        seatHoldService.release(1L, "1a", "token");
+
+        assertThat(seat.getStatus()).isEqualTo(SeatStatus.FREE);
+        assertThat(seat.getHoldToken()).isNull();
+    }
+
+    @Test
+    void releaseWithAWrongTokenChangesNothing() {
+        TripSeat seat = TripSeat.forTrip(tripLeavingAt(LOCAL_NOW.plusDays(1))).get(0);
+        seat.hold("token", NOW.plusSeconds(1));
+        when(tripSeatRepository.findByTripIdAndSeatNumberForUpdate(1L, "1A")).thenReturn(Optional.of(seat));
+
+        seatHoldService.release(1L, "1A", "wrong");
+
+        assertThat(seat.getStatus()).isEqualTo(SeatStatus.HELD);
+        assertThat(seat.getHoldToken()).isEqualTo("token");
+    }
+
+    @Test
+    void releaseOfAnUnknownSeatIsNotFound() {
+        when(tripSeatRepository.findByTripIdAndSeatNumberForUpdate(1L, "99Z")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> seatHoldService.release(1L, "99Z", "token"))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("There is no seat with this number on this trip");
+    }
+
     private TripSeat existingSeat() {
         Trip trip = tripLeavingAt(LOCAL_NOW.plusDays(1));
         TripSeat seat = TripSeat.forTrip(trip).get(0);

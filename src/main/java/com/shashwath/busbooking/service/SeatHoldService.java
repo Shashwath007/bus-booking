@@ -41,9 +41,7 @@ public class SeatHoldService {
         if (!trip.getDepartureTime().isAfter(LocalDateTime.now(clock))) {
             throw new ConflictException("This trip has already left");
         }
-        TripSeat seat = tripSeatRepository
-                .findByTripIdAndSeatNumberForUpdate(tripId, seatNumber.toUpperCase(Locale.ROOT))
-                .orElseThrow(() -> new NotFoundException("There is no seat with this number on this trip"));
+        TripSeat seat = lockSeat(tripId, seatNumber);
 
         // Read only now, because another hold can expire while this request waits for the lock.
         Instant now = clock.instant();
@@ -54,5 +52,25 @@ public class SeatHoldService {
                     UUID.randomUUID().toString(), now.plus(holdDuration).truncatedTo(ChronoUnit.SECONDS));
         }
         return new SeatHoldResponse(tripId, seat.getSeatNumber(), seat.getHoldToken(), seat.getHoldExpiresAt());
+    }
+
+    @Transactional
+    public void release(Long tripId, String seatNumber, String holdToken) {
+        TripSeat seat = lockSeat(tripId, seatNumber);
+        // The caller only needs the hold to be gone, and a wrong token must not reveal anything.
+        if (holdToken.equals(seat.getHoldToken())) {
+            seat.release();
+        }
+    }
+
+    @Transactional
+    public int releaseExpiredHolds() {
+        return tripSeatRepository.releaseExpiredHolds(clock.instant());
+    }
+
+    private TripSeat lockSeat(Long tripId, String seatNumber) {
+        return tripSeatRepository
+                .findByTripIdAndSeatNumberForUpdate(tripId, seatNumber.toUpperCase(Locale.ROOT))
+                .orElseThrow(() -> new NotFoundException("There is no seat with this number on this trip"));
     }
 }

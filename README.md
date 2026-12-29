@@ -65,6 +65,7 @@ The demo data contains three buses, four routes between Mangalore, Bengaluru and
 | GET | `/api/trips` | Searches trips by cities and date |
 | GET | `/api/trips/{id}/seats` | Shows a trip with all its seats |
 | POST | `/api/trips/{id}/seats/{seatNumber}/hold` | Holds a seat for a few minutes |
+| DELETE | `/api/trips/{id}/seats/{seatNumber}/hold` | Gives a held seat back early |
 | POST | `/api/bookings` | Books a held seat |
 
 Example body for creating a bus:
@@ -138,6 +139,8 @@ Example response for holding a seat. The hold ends by itself after `app.hold-dur
   "expiresAt": "2030-01-15T09:35:00Z"
 }
 ```
+
+To give the seat back early, send the token in the header `Hold-Token`. A background job clears expired holds once per `app.hold-clean-up-interval`, which is 1 minute by default, although they already count as free.
 
 Example body for booking a held seat, with the token from the hold:
 

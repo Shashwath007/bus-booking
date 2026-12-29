@@ -97,6 +97,30 @@ class TripSeatRepositoryTest {
                 .hasMessageContaining("CK_TRIP_SEATS_HOLD");
     }
 
+    @Test
+    void cleanUpReleasesOnlyExpiredHolds() {
+        Trip trip = saveTrip("KA19AB1234", 2);
+        Instant now = Instant.parse("2030-01-01T10:05:00Z");
+        List<TripSeat> seats = TripSeat.forTrip(trip);
+        seats.get(0).hold("expired", now.minusSeconds(1));
+        seats.get(1).hold("expires now", now);
+        seats.get(2).hold("running", now.plusSeconds(1));
+        seats.get(3).book();
+        tripSeatRepository.saveAll(seats);
+        entityManager.flush();
+        entityManager.clear();
+
+        int released = tripSeatRepository.releaseExpiredHolds(now);
+
+        assertThat(released).isEqualTo(2);
+        List<TripSeat> stored = tripSeatRepository.findByTripIdOrderBySeatRowAscSeatNumberAsc(trip.getId());
+        assertThat(stored.subList(0, 5)).extracting(TripSeat::getStatus).containsExactly(
+                SeatStatus.FREE, SeatStatus.FREE, SeatStatus.HELD, SeatStatus.BOOKED, SeatStatus.FREE);
+        assertThat(stored.subList(0, 5)).extracting(TripSeat::getHoldToken).containsExactly(
+                null, null, "running", null, null);
+        assertThat(stored.get(2).getHoldExpiresAt()).isEqualTo(now.plusSeconds(1));
+    }
+
     private Trip saveTrip(String registrationNumber, int seatRows) {
         Bus bus = entityManager.persist(new Bus(registrationNumber, "Coastal Express", seatRows));
         return entityManager.persist(new Trip(

@@ -2,7 +2,9 @@ package com.shashwath.busbooking.controller;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -62,5 +64,21 @@ class SeatHoldControllerTest {
                 .andExpect(jsonPath("$.message")
                         .value("Another request is changing this right now. Please try again."))
                 .andExpect(content().string(not(containsString(sql))));
+    }
+
+    @Test
+    void releaseReturns204WithoutABody() throws Exception {
+        mockMvc.perform(delete("/api/trips/1/seats/1A/hold").header("Hold-Token", "token"))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        verify(seatHoldService).release(1L, "1A", "token");
+    }
+
+    @Test
+    void releaseWithoutTheHeaderReturns400() throws Exception {
+        mockMvc.perform(delete("/api/trips/1/seats/1A/hold"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Required header 'Hold-Token' is not present."));
     }
 }

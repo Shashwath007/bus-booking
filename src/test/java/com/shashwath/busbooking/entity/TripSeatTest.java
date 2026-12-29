@@ -65,4 +65,22 @@ class TripSeatTest {
         assertThat(seat.getHoldToken()).isNull();
         assertThat(seat.getHoldExpiresAt()).isNull();
     }
+
+    @Test
+    void releasedSeatNoLongerHasAHold() {
+        Trip trip = new Trip(
+                new Bus("KA19AB1234", "Coastal Express", 1),
+                new Route("Mangalore", "Bengaluru"),
+                LocalDateTime.of(2030, 1, 15, 21, 0),
+                LocalDateTime.of(2030, 1, 16, 5, 30),
+                new BigDecimal("850.00"));
+        TripSeat seat = TripSeat.forTrip(trip).get(0);
+        seat.hold("token", Instant.parse("2030-01-01T10:05:00Z"));
+
+        seat.release();
+
+        assertThat(seat.getStatus()).isEqualTo(SeatStatus.FREE);
+        assertThat(seat.getHoldToken()).isNull();
+        assertThat(seat.getHoldExpiresAt()).isNull();
+    }
 }
