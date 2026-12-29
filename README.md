@@ -1,6 +1,6 @@
 # Bus Booking
 
-A bus seat booking application built with Java 21 and Spring Boot 3.5. It is at an early stage: buses, routes and trips can be created through the API, trips can be searched by cities and date, and a seat can be held for a few minutes, booked and cancelled again.
+A bus seat booking application built with Java 21 and Spring Boot 3.5. Passengers can search trips, hold a seat for a few minutes, book it, cancel it again and list their bookings. It currently consists of the REST API.
 
 ## Requirements
 
@@ -68,6 +68,7 @@ The demo data contains three buses, four routes between Mangalore, Bengaluru and
 | DELETE | `/api/trips/{id}/seats/{seatNumber}/hold` | Gives a held seat back early |
 | POST | `/api/bookings` | Books a held seat |
 | POST | `/api/bookings/{reference}/cancel` | Cancels a booking and frees its seat |
+| POST | `/api/bookings/search` | Lists the bookings of a passenger |
 
 Example body for creating a bus:
 
@@ -176,6 +177,33 @@ Example body for cancelling a booking. The reference and the email must both mat
 ```json
 {
   "email": "asha@example.com"
+}
+```
+
+Example body for listing bookings. The email and one of its booking references are needed, because there is no login:
+
+```json
+{
+  "reference": "K7MPX2RD",
+  "email": "asha@example.com"
+}
+```
+
+The newest bookings come first. `?page` selects the page, starting at 0, and `?size` sets the number of bookings per page, which is 10 by default and at most 50. Example response, with the booking shortened:
+
+```json
+{
+  "content": [
+    {
+      "reference": "K7MPX2RD",
+      "status": "CONFIRMED",
+      "seatNumber": "1A"
+    }
+  ],
+  "page": 0,
+  "size": 10,
+  "totalElements": 1,
+  "totalPages": 1
 }
 ```
 

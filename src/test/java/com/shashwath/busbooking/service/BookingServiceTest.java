@@ -8,9 +8,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.shashwath.busbooking.dto.BookingHistoryRequest;
 import com.shashwath.busbooking.dto.BookingResponse;
 import com.shashwath.busbooking.dto.CancelBookingRequest;
 import com.shashwath.busbooking.dto.CreateBookingRequest;
+import com.shashwath.busbooking.dto.PageQuery;
+import com.shashwath.busbooking.dto.PageResponse;
 import com.shashwath.busbooking.entity.Booking;
 import com.shashwath.busbooking.entity.BookingStatus;
 import com.shashwath.busbooking.entity.Bus;
@@ -28,6 +31,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,6 +39,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
@@ -199,6 +207,32 @@ class BookingServiceTest {
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("This trip has already left, so the booking can no longer be cancelled");
         assertThat(booking.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
+    }
+
+    @Test
+    void historyReturnsTheRequestedPageNewestFirst() {
+        Booking booking = bookingOfTripLeavingAt(LOCAL_NOW.plusDays(1));
+        Pageable secondPage = PageRequest.of(1, 5, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
+        when(bookingRepository.existsByReferenceAndEmail("K7MPX2RD", "asha@example.com")).thenReturn(true);
+        when(bookingRepository.findByEmail("asha@example.com", secondPage))
+                .thenReturn(new PageImpl<>(List.of(booking), secondPage, 6));
+
+        PageResponse<BookingResponse> history = bookingService.history(
+                new BookingHistoryRequest("K7MPX2RD", "asha@example.com"), new PageQuery(1, 5));
+
+        assertThat(history).isEqualTo(new PageResponse<>(List.of(BookingResponse.from(booking)), 1, 5, 6, 2));
+        verify(bookingRepository).findByEmail("asha@example.com", secondPage);
+    }
+
+    @Test
+    void historyWithAWrongPairIsNotFound() {
+        when(bookingRepository.existsByReferenceAndEmail("K7MPX2RD", "ravi@example.com")).thenReturn(false);
+
+        assertThatThrownBy(() -> bookingService.history(
+                new BookingHistoryRequest("K7MPX2RD", "ravi@example.com"), new PageQuery(0, 10)))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("There is no booking with this reference and email");
+        verify(bookingRepository, never()).findByEmail(any(), any());
     }
 
     private static Booking bookingOfTripLeavingAt(LocalDateTime departure) {

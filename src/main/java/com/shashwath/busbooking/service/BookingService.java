@@ -1,8 +1,11 @@
 package com.shashwath.busbooking.service;
 
+import com.shashwath.busbooking.dto.BookingHistoryRequest;
 import com.shashwath.busbooking.dto.BookingResponse;
 import com.shashwath.busbooking.dto.CancelBookingRequest;
 import com.shashwath.busbooking.dto.CreateBookingRequest;
+import com.shashwath.busbooking.dto.PageQuery;
+import com.shashwath.busbooking.dto.PageResponse;
 import com.shashwath.busbooking.entity.Booking;
 import com.shashwath.busbooking.entity.BookingStatus;
 import com.shashwath.busbooking.entity.SeatStatus;
@@ -19,6 +22,8 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 import java.util.Optional;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class BookingService {
 
     private static final String HOLD_ENDED_MESSAGE = "Your hold has ended. Please choose a seat again.";
+    private static final String NOT_FOUND_MESSAGE = "There is no booking with this reference and email";
 
     private final BookingRepository bookingRepository;
     private final TripSeatRepository tripSeatRepository;
@@ -75,7 +81,7 @@ public class BookingService {
         // The message is the same in both cases, so that nobody can find out which references exist.
         Booking booking = bookingRepository.findByReferenceForUpdate(reference.toUpperCase(Locale.ROOT))
                 .filter(found -> found.getEmail().equals(request.email()))
-                .orElseThrow(() -> new NotFoundException("There is no booking with this reference and email"));
+                .orElseThrow(() -> new NotFoundException(NOT_FOUND_MESSAGE));
         // The seat of a cancelled booking may belong to someone else by now.
         if (booking.getStatus() == BookingStatus.CANCELLED) {
             return BookingResponse.from(booking);
@@ -92,5 +98,19 @@ public class BookingService {
         // Only the cancellation of its own booking frees a booked seat, so the lock on the booking is enough.
         seat.release();
         return BookingResponse.from(booking);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<BookingResponse> history(BookingHistoryRequest request, PageQuery query) {
+        // An email alone is not enough, because the list contains references,
+        // and with them anyone could cancel the bookings.
+        if (!bookingRepository.existsByReferenceAndEmail(request.reference(), request.email())) {
+            throw new NotFoundException(NOT_FOUND_MESSAGE);
+        }
+        // The id decides when two bookings were made in the same second.
+        Sort newestFirst = Sort.by("createdAt", "id").descending();
+        return PageResponse.from(bookingRepository
+                .findByEmail(request.email(), PageRequest.of(query.page(), query.size(), newestFirst))
+                .map(BookingResponse::from));
     }
 }

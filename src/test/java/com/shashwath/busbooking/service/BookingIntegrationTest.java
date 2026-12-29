@@ -3,10 +3,14 @@ package com.shashwath.busbooking.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.shashwath.busbooking.dto.BookingHistoryRequest;
 import com.shashwath.busbooking.dto.BookingResponse;
 import com.shashwath.busbooking.dto.CancelBookingRequest;
 import com.shashwath.busbooking.dto.CreateBookingRequest;
 import com.shashwath.busbooking.dto.CreateTripRequest;
+import com.shashwath.busbooking.dto.PageQuery;
+import com.shashwath.busbooking.dto.PageResponse;
+import com.shashwath.busbooking.entity.BookingStatus;
 import com.shashwath.busbooking.entity.Bus;
 import com.shashwath.busbooking.entity.Route;
 import com.shashwath.busbooking.entity.SeatStatus;
@@ -130,6 +134,28 @@ class BookingIntegrationTest {
         assertThat(storedStatusOfSeat1A()).isEqualTo(SeatStatus.BOOKED);
         assertThat(storedBookings()).containsExactlyInAnyOrder(
                 first.reference() + " CANCELLED", second.reference() + " CONFIRMED");
+    }
+
+    @Test
+    void historyHoldsOnlyTheBookingsOfThePassenger() {
+        BookingResponse first = bookSeat("1A", "Asha Rao", "asha@example.com");
+        BookingResponse second = bookSeat("1B", "Asha Rao", "asha@example.com");
+        bookSeat("1C", "Ravi Kumar", "ravi@example.com");
+        bookingService.cancel(first.reference(), new CancelBookingRequest("asha@example.com"));
+
+        PageResponse<BookingResponse> history = bookingService.history(
+                new BookingHistoryRequest(second.reference(), "asha@example.com"), new PageQuery(0, 10));
+
+        assertThat(history.totalElements()).isEqualTo(2);
+        assertThat(history.content()).extracting(BookingResponse::reference)
+                .containsExactly(second.reference(), first.reference());
+        assertThat(history.content()).extracting(BookingResponse::status)
+                .containsExactly(BookingStatus.CONFIRMED, BookingStatus.CANCELLED);
+    }
+
+    private BookingResponse bookSeat(String seatNumber, String passengerName, String email) {
+        String holdToken = seatHoldService.hold(tripId, seatNumber).holdToken();
+        return bookingService.confirm(new CreateBookingRequest(holdToken, passengerName, email));
     }
 
     private BookingResponse bookSeatForRavi() {

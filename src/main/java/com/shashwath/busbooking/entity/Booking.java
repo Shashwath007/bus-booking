@@ -9,6 +9,7 @@ import jakarta.persistence.ForeignKey;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
@@ -18,11 +19,14 @@ import java.time.Instant;
 import org.hibernate.annotations.Check;
 
 @Entity
-@Table(name = "bookings", uniqueConstraints = {
-        @UniqueConstraint(name = "uk_bookings_reference", columnNames = "reference"),
-        // One hold can lead to only one booking, even if a confirmation is sent twice.
-        @UniqueConstraint(name = "uk_bookings_hold_token", columnNames = "hold_token")
-})
+@Table(name = "bookings",
+        uniqueConstraints = {
+                @UniqueConstraint(name = "uk_bookings_reference", columnNames = "reference"),
+                // One hold can lead to only one booking, even if a confirmation is sent twice.
+                @UniqueConstraint(name = "uk_bookings_hold_token", columnNames = "hold_token")
+        },
+        // The booking history filters by the first column and sorts by the second.
+        indexes = @Index(name = "ix_bookings_email_created_at", columnList = "email, created_at"))
 @Check(name = "ck_bookings_cancelled", constraints = """
         (status = 'CANCELLED' and cancelled_at is not null) \
         or (status <> 'CANCELLED' and cancelled_at is null)""")
